@@ -1,8 +1,8 @@
-"""진입점: 실행 모드에 따라 시뮬레이션 또는 Unity 연동 BT를 실행한다.
+"""진입점: 실행 모드에 따라 시뮬레이션 또는 Godot 연동 BT를 실행한다.
 
 사용법:
     uv run python main.py          # 시뮬레이션 모드 (기본값)
-    uv run python main.py --unity  # Unity 연동 모드
+    uv run python main.py --godot  # Godot 연동 모드
 """
 
 import argparse
@@ -49,19 +49,26 @@ def run_sim() -> None:
     tick_and_print(tree, tick_count=5, print_blackboard=True)
 
 
-async def run_unity() -> None:
-    """Unity 연동 모드: ZMQ로 Unity와 통신하며 BT를 실행한다."""
-    from core.network.zmq_client import ZmqClient
-    from src.tasks.unity.alarm_task import UnityAlarmTask
-    from src.tasks.unity.patrol_task import UnityPatrolTask
+async def run_godot() -> None:
+    """Godot 연동 모드: TCP로 Godot와 통신하며 BT를 실행한다.
 
-    print("Unity 연결 대기 중... (Unity 씬을 먼저 실행하세요)")
+    아키텍처:
+        GodotBridge (백그라운드 스레드)
+            Godot TCP ↔ 내부 ZMQ 브리지 역할
+        BT 태스크 (메인 스레드)
+            내부 ZMQ 토픽으로 상태 수신 / 명령 송신
+    """
+    from core.network.godot_bridge import GodotBridge
+    from src.tasks.godot.alarm_task import GodotAlarmTask
+    from src.tasks.godot.patrol_task import GodotPatrolTask
 
-    zmq = ZmqClient()
-    zmq.start()
+    print("Godot 연결 대기 중... (Godot 씬을 먼저 실행하세요)")
 
-    patrol_task = UnityPatrolTask(state_buffer=zmq.state_buffer)
-    alarm_task = UnityAlarmTask(ring_duration_sec=3.0, pub_callback=zmq.publish)
+    bridge = GodotBridge()
+    bridge.start()
+
+    patrol_task = GodotPatrolTask()
+    alarm_task = GodotAlarmTask(ring_duration_sec=3.0)
 
     root = build_patrol_tree(patrol_task, alarm_task)
 
@@ -70,22 +77,22 @@ async def run_unity() -> None:
 
     tree, _ = create_snapshot_tree(root)
 
-    print("\n=== Unity 연동 BT 실행 중 (Ctrl+C로 종료) ===")
+    print("\n=== Godot 연동 BT 실행 중 (Ctrl+C로 종료) ===")
     try:
         await run_bt_loop(tree, tick_hz=10.0, print_blackboard=True)
     finally:
-        zmq.stop()
-        print("ZMQ 연결 종료.")
+        bridge.stop()
+        print("Godot 연결 종료.")
 
 
 def main() -> None:
     """실행 모드를 파싱하고 해당 모드로 BT를 실행한다."""
     parser = argparse.ArgumentParser(description="Behavior Tree 실행")
-    parser.add_argument("--unity", action="store_true", help="Unity 연동 모드로 실행")
+    parser.add_argument("--godot", action="store_true", help="Godot 연동 모드로 실행")
     args = parser.parse_args()
 
-    if args.unity:
-        asyncio.run(run_unity())
+    if args.godot:
+        asyncio.run(run_godot())
     else:
         run_sim()
 

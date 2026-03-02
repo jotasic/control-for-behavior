@@ -9,7 +9,7 @@ extends CanvasLayer
 # ── 설정 ──────────────────────────────────────────────────────────────────────
 
 ## ZMQ 서버 노드 참조
-@export var zmq_server: ZmqServer
+@export var tcp_server: TcpServer
 
 ## 점멸 주기 (초)
 @export var blink_interval: float = 0.1
@@ -43,10 +43,10 @@ func _process(delta: float) -> void:
 
 ## ZMQ 명령에서 cmd_alarm만 파싱하여 처리한다.
 func _process_command() -> void:
-	if not zmq_server:
+	if not tcp_server:
 		return
 
-	var cmd := zmq_server.latest_command
+	var cmd := tcp_server.latest_command
 	if cmd == "" or cmd == _last_command:
 		return
 

@@ -1,15 +1,14 @@
 ## 순찰 에이전트: Python BT의 cmd_move 명령을 받아 이동하고 상태를 송신한다.
 ##
-## Unity의 PatrolAgent.cs에 대응하는 GDScript 구현체.
 ## - Python → cmd_move 수신 → 목표 위치 갱신 → 이동
-## - 매 물리 프레임: 상태(위치, 적 감지, 도착 여부) → ZMQ PUB 송신
+## - 매 물리 프레임: 상태(위치, 적 감지, 도착 여부) → TCP 송신
 class_name PatrolAgent
 extends CharacterBody2D
 
 # ── 설정 ──────────────────────────────────────────────────────────────────────
 
 ## ZMQ 서버 노드 참조
-@export var zmq_server: ZmqServer
+@export var tcp_server: TcpServer
 
 ## 이동 속도 (픽셀/초)
 @export var move_speed: float = 150.0
@@ -45,10 +44,10 @@ func _physics_process(delta: float) -> void:
 
 ## ZMQ에서 수신한 최신 명령을 파싱하여 적용한다.
 func _process_command() -> void:
-	if not zmq_server:
+	if not tcp_server:
 		return
 
-	var cmd := zmq_server.latest_command
+	var cmd := tcp_server.latest_command
 	if cmd == "" or cmd == _last_command:
 		return
 
@@ -85,7 +84,7 @@ func _move(delta: float) -> void:
 
 ## 현재 에이전트 상태를 ZMQ PUB 소켓으로 Python에 송신한다.
 func _publish_state() -> void:
-	if not zmq_server:
+	if not tcp_server:
 		return
 
 	# Godot 화면 좌표(픽셀) → BT 좌표(유닛) 변환
@@ -99,4 +98,4 @@ func _publish_state() -> void:
 		"arrived": _arrived
 	}
 
-	zmq_server.publish_state(JSON.stringify(state))
+	tcp_server.publish_state(JSON.stringify(state))

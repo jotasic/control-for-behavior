@@ -6,7 +6,7 @@ extends Node
 
 # ── 노드 참조 ─────────────────────────────────────────────────────────────────
 
-var zmq_server: ZmqServer
+var tcp_server: TcpServer
 var patrol_agent: PatrolAgent
 var enemy_sensor: EnemySensor
 var alarm_effect: AlarmEffect
@@ -19,7 +19,7 @@ func _ready() -> void:
 
 ## 씬 내 노드를 자동으로 탐색하여 참조를 설정한다.
 func _find_nodes() -> void:
-	zmq_server   = _find_node(ZmqServer)
+	tcp_server   = _find_node(TcpServer)
 	patrol_agent = _find_node(PatrolAgent)
 	enemy_sensor = _find_node(EnemySensor)
 	alarm_effect = _find_node(AlarmEffect)
@@ -48,12 +48,12 @@ func _search_node(node: Node, type) -> Node:
 ## 각 컴포넌트의 연결 상태를 출력한다.
 func _log_connection_status() -> void:
 	print("[GameManager] ── 연결 상태 보고 ──")
-	_log_component("ZmqServer",   zmq_server)
+	_log_component("TcpServer",   tcp_server)
 	_log_component("PatrolAgent", patrol_agent)
 	_log_component("EnemySensor", enemy_sensor)
 	_log_component("AlarmEffect", alarm_effect)
 
-	if zmq_server and zmq_server.is_ready:
+	if tcp_server and tcp_server.is_ready:
 		print("[GameManager] PUB 소켓 (상태 송신): tcp://*:5555")
 		print("[GameManager] SUB 소켓 (명령 수신): tcp://*:5556")
 

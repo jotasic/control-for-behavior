@@ -1,0 +1,13 @@
+63f7b34db8d8cdea90c76aacccf841ec
+::res://::1772434726
+::res://addons/::1772434354
+::res://addons/godot_zeromq/::1772434374
+INSTALL_GUIDE.txt::TextFile::-1::1772434374::0::1::::<><><>0<>0<><>::
+::res://scenes/::1772434460
+main.tscn::PackedScene::471933::1772434460::0::1::::<><><>0<>0<><>::res://scripts/zmq_server.gd<>res://scripts/patrol_agent.gd<>res://scripts/enemy_sensor.gd<>res://scripts/alarm_effect.gd
+::res://scripts/::1772434450
+alarm_effect.gd::GDScript::6676610829927789917::1772434436::0::1::::AlarmEffect<>CanvasLayer<><>0<>0<><>::
+enemy_sensor.gd::GDScript::2794962755963172582::1772434405::0::1::::EnemySensor<>Area2D<><>0<>0<><>::
+game_manager.gd::GDScript::3863210423732796307::1772434450::0::1::::<>Node<><>0<>0<><>::
+patrol_agent.gd::GDScript::3619698781463534463::1772434423::0::1::::PatrolAgent<>CharacterBody2D<><>0<>0<><>::
+zmq_server.gd::GDScript::2468193244074608327::1772434393::0::1::::ZmqServer<>Node<><>0<>0<><>::
