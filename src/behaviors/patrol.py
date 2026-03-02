@@ -3,11 +3,13 @@
 ROS2 pub/sub 구조를 모방한 Blackboard 패턴을 사용한다.
 - EnemyStateToBlackboard : Task(센서) → Blackboard write  [pub 역할]
 - IsEnemyDetected        : Blackboard read → Status 반환  [sub 역할]
-- MoveToWaypoint         : Task에 직접 위임 (액션)
+- TriggerAlarm           : AlarmTask 위임 — 적 감지 시 알람
+- MoveToWaypoint         : PatrolTask 위임 — 웨이포인트 순찰
 """
 
 import py_trees
 
+from src.tasks.alarm_task import AlarmTask
 from src.tasks.patrol_task import PatrolTask
 
 
@@ -72,6 +74,36 @@ class IsEnemyDetected(py_trees.behaviour.Behaviour):
         return py_trees.common.Status.FAILURE
 
 
+class TriggerAlarm(py_trees.behaviour.Behaviour):
+    """액션 노드: AlarmTask에 알람 실행을 위임한다.
+
+    적이 감지되었을 때 일정 틱 동안 알람을 울리고 완료를 반환한다.
+    """
+
+    def __init__(self, task: AlarmTask, name: str = "알람 울리기") -> None:
+        """노드를 초기화한다.
+
+        Args:
+            task: 알람 로직을 담당하는 알람 태스크.
+            name: 노드 표시 이름.
+        """
+        super().__init__(name=name)
+        self.task = task
+
+    def initialise(self) -> None:
+        """Sequence가 이 노드를 처음 진입할 때 알람을 시작한다."""
+        self.task.start()
+
+    def update(self) -> py_trees.common.Status:
+        """알람을 한 틱 진행하고 완료 여부를 BT 상태로 반환한다.
+
+        Returns:
+            알람 완료 시 SUCCESS, 울리는 중이면 RUNNING.
+        """
+        done = self.task.tick()
+        return py_trees.common.Status.SUCCESS if done else py_trees.common.Status.RUNNING
+
+
 class MoveToWaypoint(py_trees.behaviour.Behaviour):
     """액션 노드: PatrolTask에 이동을 위임하고 도착 여부로 상태를 반환한다."""
 
@@ -97,42 +129,55 @@ class MoveToWaypoint(py_trees.behaviour.Behaviour):
         return py_trees.common.Status.SUCCESS if arrived else py_trees.common.Status.RUNNING
 
 
-def build_patrol_tree(task: PatrolTask) -> py_trees.behaviour.Behaviour:
-    """PatrolTask를 주입받아 순찰 행동 트리를 조합하여 반환한다.
+def build_patrol_tree(
+    patrol_task: PatrolTask,
+    alarm_task: AlarmTask,
+) -> py_trees.behaviour.Behaviour:
+    """태스크를 주입받아 순찰 행동 트리를 조합하여 반환한다.
 
     ROS2 BT 표준 구조를 모방한다:
-    - 최상단 Parallel: 센서 수집과 순찰 로직을 매 틱 동시에 실행
+    - 최상단 Parallel: 센서 수집과 우선순위 로직을 매 틱 동시에 실행
     - 센서 수집 레이어: Task → Blackboard write (pub 역할)
-    - 순찰 로직 레이어: Blackboard read → 행동 결정 (sub 역할)
+    - 우선순위 Selector: 적 대응이 순찰보다 높은 우선순위
 
     트리 구조:
         Parallel (순찰 루트, synchronise=False)
-        ├── EnemyStateToBlackboard  [pub: Task → BB]
-        └── Selector (순찰 로직)
-            ├── IsEnemyDetected     [sub: BB read, 감지 시 SUCCESS]
-            └── MoveToWaypoint      [action: 이동 중 RUNNING]
+        ├── EnemyStateToBlackboard      [pub: Task → BB]
+        └── Selector (우선순위)
+            ├── Sequence (적 대응)
+            │   ├── IsEnemyDetected     [sub: BB read — 조건]
+            │   └── TriggerAlarm        [action: 알람 N틱 울리기]
+            └── MoveToWaypoint          [action: 적 없을 때 순찰]
 
     Args:
-        task: 상태와 로직을 담당하는 순찰 태스크.
+        patrol_task: 이동 상태와 로직을 담당하는 순찰 태스크.
+        alarm_task: 알람 상태와 로직을 담당하는 알람 태스크.
 
     Returns:
         순찰 트리의 루트 노드.
     """
-    # 센서 수집 레이어 (pub 역할) — 항상 SUCCESS 반환
-    sensor_layer = EnemyStateToBlackboard(task)
+    # 센서 수집 레이어 (pub 역할)
+    sensor_layer = EnemyStateToBlackboard(patrol_task)
 
-    # 순찰 로직 레이어 (sub 역할)
-    patrol_logic = py_trees.composites.Selector(name="순찰 로직", memory=False)
-    patrol_logic.add_children([
+    # 적 대응 시퀀스 (높은 우선순위)
+    enemy_response = py_trees.composites.Sequence(name="적 대응", memory=False)
+    enemy_response.add_children([
         IsEnemyDetected(),
-        MoveToWaypoint(task),
+        TriggerAlarm(alarm_task),
     ])
 
-    # 루트 Parallel: 센서 수집 + 순찰 로직 동시 실행
+    # 우선순위 Selector
+    priorities = py_trees.composites.Selector(name="우선순위", memory=False)
+    priorities.add_children([
+        enemy_response,
+        MoveToWaypoint(patrol_task),
+    ])
+
+    # 루트 Parallel: 센서 수집 + 우선순위 로직 동시 실행
     root = py_trees.composites.Parallel(
         name="순찰",
         policy=py_trees.common.ParallelPolicy.SuccessOnAll(synchronise=False),
     )
-    root.add_children([sensor_layer, patrol_logic])
+    root.add_children([sensor_layer, priorities])
 
     return root
