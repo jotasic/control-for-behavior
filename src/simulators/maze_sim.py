@@ -118,6 +118,23 @@ class MazeSim:
                     self._agent_col = nc
                     self._agent_row = nr
 
+    def _get_walls(self) -> dict[str, bool]:
+        """현재 에이전트 위치에서 각 방향의 벽 정보를 반환한다.
+
+        경계 밖은 벽으로 처리한다.
+
+        Returns:
+            방향별 벽 존재 여부 딕셔너리.
+        """
+        result: dict[str, bool] = {}
+        for direction, (dc, dr) in _DIR_DELTA.items():
+            nc, nr = self._agent_col + dc, self._agent_row + dr
+            if 0 <= nc < MAZE_COLS and 0 <= nr < MAZE_ROWS:
+                result[direction] = self._maze[nr][nc] == 1
+            else:
+                result[direction] = True
+        return result
+
     def _publish_state(self, sock: zmq.Socket) -> None:
         """현재 상태를 ZMQ PUB 소켓으로 발행한다.
 
@@ -130,6 +147,8 @@ class MazeSim:
             "enemy_detected": False,
             "goal": {"col": self._goal_col, "row": self._goal_row},
             "maze_size": {"cols": MAZE_COLS, "rows": MAZE_ROWS},
+            "walls": self._get_walls(),
+            "goal_reached": self._agent_col == self._goal_col and self._agent_row == self._goal_row,
         }
         sock.send_string(json.dumps(state))
 

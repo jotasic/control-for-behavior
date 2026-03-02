@@ -1,15 +1,13 @@
 """감지/대응 BT 노드: Blackboard에서 적 감지 상태를 읽고 알람을 제어한다.
 
-상태(enemy_detected)는 Robot 구현체가 Blackboard에 직접 기록한다.
-BT 노드는 Blackboard read와 알람 명령 전송만 담당한다.
-
 - IsEnemyDetected : Blackboard read → Status 반환
 - TriggerAlarm    : Robot에 알람 명령 전송
 """
 
 import py_trees
 
-from src.core.robot.robot import BB_ENEMY_DETECTED, Robot
+from src.behaviors.bb_keys import BB_ENEMY_DETECTED
+from src.core.robot.robot import Robot
 
 
 class IsEnemyDetected(py_trees.behaviour.Behaviour):
@@ -22,8 +20,8 @@ class IsEnemyDetected(py_trees.behaviour.Behaviour):
             name: 노드 표시 이름.
         """
         super().__init__(name=name)
-        self.blackboard = self.attach_blackboard_client(name=self.name)
-        self.blackboard.register_key(BB_ENEMY_DETECTED, access=py_trees.common.Access.READ)
+        self._bb = self.attach_blackboard_client(name=self.name)
+        self._bb.register_key(BB_ENEMY_DETECTED, access=py_trees.common.Access.READ)
 
     def update(self) -> py_trees.common.Status:
         """Blackboard에서 적 감지 여부를 읽어 BT 상태로 반환한다.
@@ -31,7 +29,7 @@ class IsEnemyDetected(py_trees.behaviour.Behaviour):
         Returns:
             적이 감지되면 SUCCESS, 아니면 FAILURE.
         """
-        if self.blackboard.enemy_detected:
+        if self._bb.enemy_detected:
             return py_trees.common.Status.SUCCESS
         return py_trees.common.Status.FAILURE
 
@@ -52,11 +50,11 @@ class TriggerAlarm(py_trees.behaviour.Behaviour):
             name: 노드 표시 이름.
         """
         super().__init__(name=name)
-        self.robot = robot
+        self._robot = robot
 
     def initialise(self) -> None:
         """알람을 시작한다."""
-        self.robot.send_alarm("start")
+        self._robot.send_alarm("start")
 
     def update(self) -> py_trees.common.Status:
         """알람이 진행되는 동안 RUNNING을 유지한다.
@@ -72,4 +70,4 @@ class TriggerAlarm(py_trees.behaviour.Behaviour):
         Args:
             new_status: 전환되는 상태.
         """
-        self.robot.send_alarm("stop")
+        self._robot.send_alarm("stop")

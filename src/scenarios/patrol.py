@@ -4,9 +4,8 @@ import subprocess
 import time
 from pathlib import Path
 
-from src.core.robot.zmq_robot import ZmqRobot
+from src.core.robot.basic_robot import BasicRobot
 from src.core.utils.visualizer import create_snapshot_tree, print_tree
-from src.behaviors.navigation import PatrolWaypoint
 from src.trees.patrol_tree import build_patrol_tree
 
 _SIM_MODULE = "src.simulators.patrol_sim"
@@ -16,7 +15,7 @@ def run() -> None:
     """순찰 시나리오를 실행한다.
 
     Pygame 순찰 시뮬레이터를 별도 프로세스로 기동하고,
-    ZMQ 로봇이 상태를 Blackboard에 기록하며 순찰 트리를 실행한다.
+    BasicRobot이 ZMQ로 상태를 수신하며 순찰 트리를 실행한다.
     Pygame 창을 닫으면 BT 루프가 종료된다.
     """
     import py_trees
@@ -30,9 +29,8 @@ def run() -> None:
     )
     time.sleep(1.0)
 
-    robot = ZmqRobot()
-    move_action = PatrolWaypoint(robot)
-    root = build_patrol_tree(robot, move_action)
+    robot = BasicRobot()
+    root = build_patrol_tree(robot)
 
     print("=== 트리 구조 ===")
     print_tree(root)

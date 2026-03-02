@@ -5,7 +5,6 @@
 
 import json
 import threading
-from collections.abc import Callable
 
 import zmq
 
@@ -19,7 +18,7 @@ class ZmqBridge:
     BT 프로세스에서 사용하는 클라이언트 측 브리지.
     - PUSH 소켓으로 시뮬레이터에 명령을 전송한다.
     - SUB 소켓으로 시뮬레이터 상태를 수신한다 (백그라운드 스레드).
-    - 상태 수신 시 on_state 콜백을 호출한다.
+    - get_state()로 최신 상태를 조회한다.
 
     Attributes:
         CMD_ADDR: 명령 전송 주소.
@@ -29,13 +28,8 @@ class ZmqBridge:
     CMD_ADDR: str = f"tcp://localhost:{CMD_PORT}"
     STATE_ADDR: str = f"tcp://localhost:{STATE_PORT}"
 
-    def __init__(self, on_state: Callable[[dict], None] | None = None) -> None:
-        """브리지를 초기화하고 백그라운드 상태 수신 스레드를 시작한다.
-
-        Args:
-            on_state: 새 상태 수신 시 호출할 콜백. 상태 딕셔너리를 인자로 받는다.
-        """
-        self._on_state = on_state
+    def __init__(self) -> None:
+        """브리지를 초기화하고 백그라운드 상태 수신 스레드를 시작한다."""
         self._ctx = zmq.Context()
 
         self._cmd_sock = self._ctx.socket(zmq.PUSH)
@@ -86,8 +80,6 @@ class ZmqBridge:
                 state = json.loads(raw)
                 with self._lock:
                     self._state = state
-                if self._on_state:
-                    self._on_state(state)
             except zmq.Again:
                 continue
             except zmq.ZMQError:

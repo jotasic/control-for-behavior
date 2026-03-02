@@ -7,7 +7,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from src.core.robot.zmq_robot import ZmqRobot
+from src.core.robot.basic_robot import BasicRobot
 from src.core.utils.visualizer import create_snapshot_tree, print_tree
 from src.trees.maze_tree import build_maze_tree
 
@@ -18,7 +18,7 @@ def run() -> None:
     """미로 탐색 시나리오를 실행한다.
 
     Pygame 미로 시뮬레이터를 별도 프로세스로 기동하고,
-    ZMQ 로봇이 상태를 Blackboard에 기록하며 미로 탐색 트리를 실행한다.
+    BasicRobot이 ZMQ로 상태를 수신하며 미로 탐색 트리를 실행한다.
     Pygame 창을 닫으면 BT 루프가 종료된다.
     """
     import py_trees
@@ -32,7 +32,7 @@ def run() -> None:
     )
     time.sleep(1.0)
 
-    robot = ZmqRobot()
+    robot = BasicRobot()
     root = build_maze_tree(robot)
 
     print("=== 트리 구조 ===")
