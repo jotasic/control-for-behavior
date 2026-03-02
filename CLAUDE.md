@@ -50,6 +50,33 @@ def update(self) -> py_trees.common.Status:
 - **테스트하기 쉬운 코드** 작성: 의존성 주입(DI), 순수 함수 선호, 전역 상태 최소화
 - 테스트 파일 위치: `tests/` 디렉토리, 파일명 `test_*.py`
 
+## Design Pattern — ROS2 pub/sub 모방
+
+모든 시나리오는 아래 구조를 표준으로 따른다.
+
+```
+Parallel (루트, synchronise=False)
+├── XxxToBlackboard     [pub] Task/센서 → Blackboard write, 항상 SUCCESS
+└── Selector / Sequence [sub] Blackboard read → 행동 결정
+    ├── ConditionNode       ← Blackboard read
+    └── ActionNode          ← Task에 직접 위임
+```
+
+| 레이어 | 역할 | ROS2 대응 |
+|--------|------|-----------|
+| `XxxToBlackboard` | 센서/상태를 BB에 기록 | topic subscriber → BB write |
+| `ConditionNode` | BB 값으로 분기 결정 | BB read |
+| `ActionNode` | Task 메서드 호출, Status 반환 | action client |
+| `Task 클래스` | 실제 상태·로직 보유 | ROS node / sensor driver |
+
+### 파일 구조 규칙
+
+```
+src/
+├── behaviors/<scenario>.py   # BT 노드 + build_<scenario>_tree()
+└── tasks/<scenario>_task.py  # Task 클래스 (상태 + 로직)
+```
+
 ## Commands
 
 ```bash
