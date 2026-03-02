@@ -5,8 +5,10 @@
 py-trees를 활용해 Behavior Tree(행동 트리) 개념을 학습하기 위한 프로젝트.
 ROS2의 pub/sub 구조와 유사하게 설계하여, 행동 트리의 핵심 개념을 실제로 구현하고 이해하는 것이 목표.
 
-**최종 목표**: Unity 가상 환경과 WebSocket으로 연동하여 BT가 실제 에이전트를 제어하는 예시 구현.
-Python이 두뇌(BT 로직), Unity가 몸체(렌더링/물리)를 담당한다.
+**핵심 컨셉**: Python이 두뇌(BT 로직), 외부 시뮬레이터가 몸체(렌더링/물리)를 담당한다.
+두 프로세스는 ZMQ(또는 동등한 IPC)로 통신하며, 몸체는 교체 가능하다.
+
+**시뮬레이터 로드맵**: Pygame(현재) → Isaac Sim(향후 회사 환경)
 
 ## Tech Stack
 
@@ -17,7 +19,8 @@ Python이 두뇌(BT 로직), Unity가 몸체(렌더링/물리)를 담당한다.
 | Behavior Tree | py-trees               | Blackboard, Behaviour, Tree 등 핵심 API  |
 | Data Modeling | dataclasses, Pydantic  | 상황에 따라 혼용                          |
 | Async        | asyncio                 | 비동기 패턴 적용                          |
-| WebSocket    | websockets              | Unity ↔ Python 실시간 통신               |
+| IPC          | pyzmq                   | 시뮬레이터 ↔ Python BT 프로세스 간 통신  |
+| Simulator    | pygame                  | 현재 몸체 (교체 가능)                    |
 | Formatter    | black                   | line-length = 100                        |
 | Import Sort  | isort                   | black 호환 profile                       |
 | Type Check   | mypy                    |                                          |
@@ -81,45 +84,47 @@ src/
 └── tasks/<scenario>_task.py  # Task 클래스 (상태 + 로직)
 ```
 
-## Unity 연동 아키텍처
+## 시뮬레이터 연동 아키텍처
+
+두 프로세스가 ZMQ로 통신한다. 시뮬레이터는 교체 가능하며 BT 코드는 변경되지 않는다.
 
 ```
-Unity (클라이언트, C#)              Python (서버)
+시뮬레이터 프로세스                   Python BT 프로세스
 ────────────────────────────────────────────────────
-씬 렌더링 / 물리 시뮬레이션
+렌더링 / 물리 시뮬레이션
 에이전트 이동 실행      ←── 명령 ──  Task.move_to_waypoint()
-센서 데이터 전송        ──상태/이벤트→ Task.is_enemy_detected()
-알람 이펙트 재생        ←── 트리거 ─  AlarmTask.start()
-           WebSocket (JSON 프로토콜)
+센서 데이터 전송        ──── 상태 →  Task.is_enemy_detected()
+알람 이펙트 재생        ←── 명령 ──  AlarmTask.start()
+              ZMQ (JSON 프로토콜)
 ```
 
 ### Task 레이어 교체 전략
 
-BT 노드는 변경 없이 Task 내부 구현만 교체한다.
+BT 노드는 변경 없이 Task 내부 구현(ZMQ 통신 대상)만 교체한다.
 
 ```python
-# 시뮬레이션 Task (현재)          # Unity 연동 Task (향후)
-class PatrolTask:                  class UnityPatrolTask:
-    def move_to_waypoint(self):        def move_to_waypoint(self):
-        # 내부 좌표 계산                   self._ws.send({"cmd": "move", ...})
-        return arrived                    return self._ws.recv()["arrived"]
+# Pygame Task (현재)               # Isaac Sim Task (향후)
+class PygamePatrolTask:             class IsaacPatrolTask:
+    def move_to_waypoint(self):         def move_to_waypoint(self):
+        self._zmq.send(cmd_move)            self._zmq.send(cmd_move)
+        return self._check_arrival()        return self._check_arrival()
 ```
 
 ### 메시지 프로토콜 (JSON)
 
 | 방향 | 타입 | 예시 |
 |------|------|------|
-| Python → Unity | 명령 | `{"type": "move", "target": {"x": 3.0, "y": 0.0}}` |
-| Python → Unity | 트리거 | `{"type": "alarm", "action": "start"}` |
-| Unity → Python | 상태 | `{"type": "state", "position": {"x": 1.2, "y": 0.0}, "enemy_detected": false}` |
+| Python → 시뮬레이터 | 명령 | `{"type": "move", "target": {"x": 3.0, "y": 0.0}}` |
+| Python → 시뮬레이터 | 트리거 | `{"type": "alarm", "action": "start"}` |
+| 시뮬레이터 → Python | 상태 | `{"type": "state", "position": {"x": 1.2, "y": 0.0}, "enemy_detected": false}` |
 
 ## Commands
 
-Python 명령은 `python/` 디렉토리에서 실행한다.
+Python 명령은 프로젝트 루트에서 실행한다.
 
 ```bash
-cd python
-uv run python main.py       # 실행
+uv run python main.py           # 텍스트 시뮬레이션
+uv run python main.py --pygame  # Pygame 시뮬레이터 모드
 uv run pytest               # 테스트
 uv run mypy .               # 타입 체크
 uv run black .              # 포매팅
