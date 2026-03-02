@@ -1,8 +1,8 @@
 # control_for_behavior
 
-py-trees 기반 Behavior Tree를 Python으로 구현하고, ZeroMQ(NetMQ)를 통해 Unity 가상 환경과 연동하는 프로젝트.
+py-trees 기반 Behavior Tree를 Python으로 구현하고, ZeroMQ를 통해 Godot 가상 환경과 연동하는 프로젝트.
 
-Python이 두뇌(의사결정 / BT)를, Unity가 몸체(시뮬레이션 / 렌더링)를 담당한다.
+Python이 두뇌(의사결정 / BT)를, Godot가 몸체(시뮬레이션 / 렌더링)를 담당한다.
 
 ---
 
@@ -42,25 +42,20 @@ control_for_behavior/
 │           └── unity/              # ZMQ 연동 구현체
 │               ├── patrol_task.py
 │               └── alarm_task.py
-└── unity/
-    └── PatrolSimulator/            # Unity 프로젝트 (몸체)
-        ├── Assets/
-        │   ├── Plugins/            # NetMQ.dll, AsyncIO.dll 위치
-        │   └── Scripts/
-        │       ├── Network/
-        │       │   ├── ZmqServer.cs        # ZMQ PUB/SUB 서버
-        │       │   └── MessageProtocol.cs  # JSON 프로토콜 정의
-        │       ├── Agent/
-        │       │   ├── PatrolAgent.cs      # 이동 제어 + 상태 송신
-        │       │   └── EnemySensor.cs      # 적 감지 센서
-        │       ├── Effects/
-        │       │   └── AlarmEffect.cs      # 알람 Light 점멸
-        │       └── GameManager.cs          # 싱글톤 씬 매니저
-        ├── Packages/
-        │   ├── manifest.json
-        │   └── NUGET_INSTALL_GUIDE.txt     # NetMQ 설치 안내
-        └── ProjectSettings/
-            └── ProjectVersion.txt          # Unity 2022.3.20f1
+└── godot/
+    └── PatrolSimulator/            # Godot 4 프로젝트 (몸체)
+        ├── project.godot
+        ├── addons/
+        │   └── godot_zeromq/       # ZMQ GDExtension (별도 설치)
+        │       └── INSTALL_GUIDE.txt
+        ├── scenes/
+        │   └── main.tscn           # 메인 씬
+        └── scripts/
+            ├── zmq_server.gd       # ZMQ PUB/SUB 서버
+            ├── patrol_agent.gd     # 이동 제어 + 상태 송신
+            ├── enemy_sensor.gd     # Area2D 적 감지
+            ├── alarm_effect.gd     # 알람 화면 점멸
+            └── game_manager.gd     # Autoload 싱글톤
 ```
 
 ---
@@ -68,7 +63,7 @@ control_for_behavior/
 ## ZMQ 통신 구조
 
 ```
-Unity (서버 / bind)          Python (클라이언트 / connect)
+Godot (서버 / bind)          Python (클라이언트 / connect)
 ─────────────────────────────────────────────────────────
 PUB tcp://*:5555  ──상태──▶  SUB tcp://localhost:5555
 SUB tcp://*:5556  ◀──명령──  PUB tcp://localhost:5556
@@ -76,17 +71,17 @@ SUB tcp://*:5556  ◀──명령──  PUB tcp://localhost:5556
 
 ### 메시지 포맷
 
-**Unity → Python (상태, 포트 5555)**
+**Godot → Python (상태, 포트 5555)**
 ```json
 {"type": "state", "position": {"x": 0.0, "y": 0.0}, "enemy_detected": false, "arrived": false}
 ```
 
-**Python → Unity (이동 명령, 포트 5556)**
+**Python → Godot (이동 명령, 포트 5556)**
 ```json
 {"type": "cmd_move", "target": {"x": 3.0, "y": 0.0}}
 ```
 
-**Python → Unity (알람 명령, 포트 5556)**
+**Python → Godot (알람 명령, 포트 5556)**
 ```json
 {"type": "cmd_alarm", "action": "start"}
 {"type": "cmd_alarm", "action": "stop"}
@@ -108,16 +103,16 @@ cd python
 uv sync
 ```
 
-### 시뮬레이션 모드 (Unity 없이 내부 로직으로 동작 확인)
+### 시뮬레이션 모드 (Godot 없이 내부 로직으로 동작 확인)
 
 ```bash
 cd python
 uv run python main.py
 ```
 
-### Unity 연동 모드
+### Godot 연동 모드
 
-Unity 씬을 먼저 실행한 뒤:
+Godot 씬을 먼저 실행한 뒤:
 
 ```bash
 cd python
@@ -126,44 +121,39 @@ uv run python main.py --unity
 
 ---
 
-## Unity 설정
+## Godot 설정
 
-### 1. NetMQ DLL 설치 (필수)
+### 1. godot_zeromq GDExtension 설치 (필수)
 
-`unity/PatrolSimulator/Packages/NUGET_INSTALL_GUIDE.txt` 참조.
+`godot/PatrolSimulator/addons/godot_zeromq/INSTALL_GUIDE.txt` 참조.
 
 요약:
 
-1. [NuGet Gallery - NetMQ](https://www.nuget.org/packages/NetMQ/)에서 `.nupkg` 다운로드
-2. 확장자를 `.zip`으로 변경 후 압축 해제
-3. `lib/netstandard2.0/NetMQ.dll` 추출
-4. [NuGet Gallery - AsyncIO](https://www.nuget.org/packages/AsyncIO/)에서 동일하게 `AsyncIO.dll` 추출
-5. 두 DLL을 `unity/PatrolSimulator/Assets/Plugins/`에 복사
+1. [godot_zeromq_bin](https://github.com/funatsufumiya/godot_zeromq_bin) 릴리즈에서 최신 버전 다운로드
+2. `addons/godot_zeromq/` 디렉터리에 압축 해제
+3. macOS는 ZeroMQ 시스템 라이브러리 설치 필요: `brew install zeromq`
+4. Godot Editor 재시작
 
-### 2. Unity 버전
+### 2. Godot 버전
 
-- Unity **2022.3.20f1** (LTS) 권장
+- Godot **4.4** 권장 (MIT 라이센스, 상업 시연 무제한)
 
 ### 3. 씬 구성
 
-Unity Editor에서 새 씬을 생성하고 다음 GameObject를 추가한다:
+`godot/PatrolSimulator/` 폴더를 Godot Editor로 열면 `scenes/main.tscn`에 씬이 구성되어 있다.
 
-| GameObject 이름 | 부착 컴포넌트 |
-|---|---|
-| `ZmqServer` | `ZmqServer` |
-| `Agent` | `PatrolAgent`, `EnemySensor` |
-| `AlarmLight` | `Light`, `AlarmEffect` |
-| `GameManager` | `GameManager` |
+| 노드 이름 | 타입 | 스크립트 |
+|---|---|---|
+| `ZmqServer` | Node | `zmq_server.gd` |
+| `Agent` | CharacterBody2D | `patrol_agent.gd` |
+| `Agent/EnemySensor` | Area2D | `enemy_sensor.gd` |
+| `AlarmEffect` | CanvasLayer | `alarm_effect.gd` |
+| `GameManager` | Autoload | `game_manager.gd` |
 
-### 4. 태그 설정
+### 4. Enemy 노드 설정
 
-Edit > Project Settings > Tags and Layers에서 `Enemy` 태그를 추가한다.
-`EnemySensor`의 `enemyTag` 필드가 이 태그를 사용한다.
-
-### 5. Inspector 연결
-
-`GameManager`의 Inspector에서 `ZmqServer`, `PatrolAgent`, `EnemySensor`, `AlarmEffect` 필드를 씬의 오브젝트에 연결한다.
-연결하지 않으면 `FindObjectOfType<T>()`로 자동 탐색한다.
+씬의 `Enemy` 노드를 선택한 후 Node 탭 → Groups에서 `Enemy` 그룹을 추가한다.
+`EnemySensor`가 이 그룹으로 적을 구분한다.
 
 ---
 
