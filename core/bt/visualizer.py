@@ -29,6 +29,7 @@ def create_snapshot_tree(
     tree = py_trees.trees.BehaviourTree(root=root)
     snapshot_visitor = py_trees.visitors.SnapshotVisitor()
     tree.add_visitor(snapshot_visitor)
+    tree.setup(timeout=15)
     return tree, snapshot_visitor
 
 
@@ -44,6 +45,7 @@ def tick_and_print(
         tick_count: 실행할 틱 횟수.
         print_blackboard: True이면 각 틱 이후 블랙보드 내용도 출력한다.
     """
+    py_trees.logging.level = py_trees.logging.Level.DEBUG
     for _ in range(tick_count):
         print(f"\n--- Tick {tree.count + 1} ---")
         tree.tick()

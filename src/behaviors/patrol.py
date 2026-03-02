@@ -1,34 +1,73 @@
 """순찰 시나리오: BT 노드 클래스 모음.
 
-실제 상태와 로직은 PatrolTask에 위임하고,
-각 노드는 결과를 BT 상태(Status)로 변환하는 역할만 담당한다.
+ROS2 pub/sub 구조를 모방한 Blackboard 패턴을 사용한다.
+- EnemyStateToBlackboard : Task(센서) → Blackboard write  [pub 역할]
+- IsEnemyDetected        : Blackboard read → Status 반환  [sub 역할]
+- MoveToWaypoint         : Task에 직접 위임 (액션)
 """
 
 import py_trees
 
-from src.tasks.patrol_task import PatrolTask, Waypoint
+from src.tasks.patrol_task import PatrolTask
 
 
-class IsEnemyDetected(py_trees.behaviour.Behaviour):
-    """조건 노드: PatrolTask에 적 감지 여부를 묻고 상태를 반환한다."""
+class EnemyStateToBlackboard(py_trees.behaviour.Behaviour):
+    """데이터 수집 노드: Task에서 적 감지 상태를 읽어 Blackboard에 기록한다.
 
-    def __init__(self, task: PatrolTask, name: str = "적 감지 확인") -> None:
-        """노드를 초기화한다.
+    ROS2의 ToBlackboard(topic subscriber → BB write) 역할에 해당한다.
+    트리 최상단 Parallel 아래에 위치하여 매 틱 항상 실행된다.
+    """
+
+    BB_KEY = "enemy_detected"
+
+    def __init__(self, task: PatrolTask, name: str = "적 상태 → BB") -> None:
+        """노드를 초기화하고 Blackboard write 권한을 등록한다.
 
         Args:
-            task: 상태와 로직을 담당하는 순찰 태스크.
+            task: 센서 데이터를 제공하는 순찰 태스크.
             name: 노드 표시 이름.
         """
         super().__init__(name=name)
         self.task = task
+        self.blackboard = self.attach_blackboard_client(name=self.name)
+        self.blackboard.register_key(self.BB_KEY, access=py_trees.common.Access.WRITE)
 
     def update(self) -> py_trees.common.Status:
-        """적 감지 여부를 확인하여 BT 상태로 반환한다.
+        """Task에서 센서 값을 읽어 Blackboard에 기록한다.
+
+        Returns:
+            항상 SUCCESS (데이터 수집 노드는 실패하지 않는다).
+        """
+        self.blackboard.enemy_detected = self.task.is_enemy_detected()
+        return py_trees.common.Status.SUCCESS
+
+
+class IsEnemyDetected(py_trees.behaviour.Behaviour):
+    """조건 노드: Blackboard에서 적 감지 여부를 읽어 상태를 반환한다.
+
+    ROS2의 topic subscriber가 BB 값을 읽는 역할에 해당한다.
+    Task에 직접 의존하지 않고 Blackboard를 통해 데이터를 수신한다.
+    """
+
+    BB_KEY = "enemy_detected"
+
+    def __init__(self, name: str = "적 감지 확인") -> None:
+        """노드를 초기화하고 Blackboard read 권한을 등록한다.
+
+        Args:
+            name: 노드 표시 이름.
+        """
+        super().__init__(name=name)
+        self.blackboard = self.attach_blackboard_client(name=self.name)
+        self.blackboard.register_key(self.BB_KEY, access=py_trees.common.Access.READ)
+
+    def update(self) -> py_trees.common.Status:
+        """Blackboard에서 적 감지 여부를 읽어 BT 상태로 반환한다.
 
         Returns:
             적이 감지되면 SUCCESS, 아니면 FAILURE.
         """
-        if self.task.is_enemy_detected():
+        if self.blackboard.enemy_detected:
             return py_trees.common.Status.SUCCESS
         return py_trees.common.Status.FAILURE
 
@@ -40,7 +79,7 @@ class MoveToWaypoint(py_trees.behaviour.Behaviour):
         """노드를 초기화한다.
 
         Args:
-            task: 상태와 로직을 담당하는 순찰 태스크.
+            task: 이동 로직을 담당하는 순찰 태스크.
             name: 노드 표시 이름.
         """
         super().__init__(name=name)
@@ -55,17 +94,23 @@ class MoveToWaypoint(py_trees.behaviour.Behaviour):
         arrived = self.task.move_to_waypoint()
         pos = self.task.current_position()
         self.logger.debug(f"현재 위치: ({pos.x:.2f}, {pos.y:.2f})")
-
         return py_trees.common.Status.SUCCESS if arrived else py_trees.common.Status.RUNNING
 
 
 def build_patrol_tree(task: PatrolTask) -> py_trees.behaviour.Behaviour:
     """PatrolTask를 주입받아 순찰 행동 트리를 조합하여 반환한다.
 
+    ROS2 BT 표준 구조를 모방한다:
+    - 최상단 Parallel: 센서 수집과 순찰 로직을 매 틱 동시에 실행
+    - 센서 수집 레이어: Task → Blackboard write (pub 역할)
+    - 순찰 로직 레이어: Blackboard read → 행동 결정 (sub 역할)
+
     트리 구조:
-        Selector (순찰 루트)
-        ├── IsEnemyDetected  [조건 — 적 감지 시 SUCCESS로 탈출]
-        └── MoveToWaypoint   [액션 — 이동 중 RUNNING, 도착 시 SUCCESS]
+        Parallel (순찰 루트, synchronise=False)
+        ├── EnemyStateToBlackboard  [pub: Task → BB]
+        └── Selector (순찰 로직)
+            ├── IsEnemyDetected     [sub: BB read, 감지 시 SUCCESS]
+            └── MoveToWaypoint      [action: 이동 중 RUNNING]
 
     Args:
         task: 상태와 로직을 담당하는 순찰 태스크.
@@ -73,9 +118,21 @@ def build_patrol_tree(task: PatrolTask) -> py_trees.behaviour.Behaviour:
     Returns:
         순찰 트리의 루트 노드.
     """
-    root = py_trees.composites.Selector(name="순찰", memory=False)
-    root.add_children([
-        IsEnemyDetected(task),
+    # 센서 수집 레이어 (pub 역할) — 항상 SUCCESS 반환
+    sensor_layer = EnemyStateToBlackboard(task)
+
+    # 순찰 로직 레이어 (sub 역할)
+    patrol_logic = py_trees.composites.Selector(name="순찰 로직", memory=False)
+    patrol_logic.add_children([
+        IsEnemyDetected(),
         MoveToWaypoint(task),
     ])
+
+    # 루트 Parallel: 센서 수집 + 순찰 로직 동시 실행
+    root = py_trees.composites.Parallel(
+        name="순찰",
+        policy=py_trees.common.ParallelPolicy.SuccessOnAll(synchronise=False),
+    )
+    root.add_children([sensor_layer, patrol_logic])
+
     return root
