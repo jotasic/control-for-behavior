@@ -77,7 +77,10 @@ class IsEnemyDetected(py_trees.behaviour.Behaviour):
 class TriggerAlarm(py_trees.behaviour.Behaviour):
     """액션 노드: AlarmTask에 알람 실행을 위임한다.
 
-    적이 감지되었을 때 일정 틱 동안 알람을 울리고 완료를 반환한다.
+    이 노드의 역할:
+    - initialise(): AlarmTask에 "N초 동안 알람 울려라" 명령
+    - update(): AlarmTask에 "아직 울리고 있나?" 조회 후 BT 상태 반환
+    알람의 진행과 시간 관리는 AlarmTask가 전담한다.
     """
 
     def __init__(self, task: AlarmTask, name: str = "알람 울리기") -> None:
@@ -91,17 +94,21 @@ class TriggerAlarm(py_trees.behaviour.Behaviour):
         self.task = task
 
     def initialise(self) -> None:
-        """Sequence가 이 노드를 처음 진입할 때 알람을 시작한다."""
+        """Sequence가 이 노드를 처음 진입할 때 AlarmTask에 알람 시작을 명령한다."""
         self.task.start()
 
     def update(self) -> py_trees.common.Status:
-        """알람을 한 틱 진행하고 완료 여부를 BT 상태로 반환한다.
+        """AlarmTask에 활성 여부를 조회하여 BT 상태로 반환한다.
+
+        알람 진행은 AlarmTask가 시간 기반으로 자체 관리한다.
+        이 노드는 상태 조회만 담당한다.
 
         Returns:
-            알람 완료 시 SUCCESS, 울리는 중이면 RUNNING.
+            알람이 울리는 중이면 RUNNING, 종료되었으면 SUCCESS.
         """
-        done = self.task.tick()
-        return py_trees.common.Status.SUCCESS if done else py_trees.common.Status.RUNNING
+        if self.task.is_active():
+            return py_trees.common.Status.RUNNING
+        return py_trees.common.Status.SUCCESS
 
 
 class MoveToWaypoint(py_trees.behaviour.Behaviour):
