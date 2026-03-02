@@ -1,0 +1,55 @@
+==============================================================================
+  NetMQ (NuGet 패키지) 수동 설치 안내
+==============================================================================
+
+NetMQ는 ZeroMQ의 .NET 바인딩으로, Unity Package Manager에서 직접 설치할 수
+없습니다. 아래 절차를 따라 Assets/Plugins 폴더에 DLL을 수동으로 배치하세요.
+
+------------------------------------------------------------------------------
+  방법 1: 수동 DLL 복사 (권장)
+------------------------------------------------------------------------------
+
+1. NuGet에서 패키지 다운로드
+   - https://www.nuget.org/packages/NetMQ
+   - 최신 안정 버전의 .nupkg 파일 다운로드 (예: NetMQ.4.0.1.13.nupkg)
+
+2. AsyncIO도 함께 다운로드 (NetMQ 의존성)
+   - https://www.nuget.org/packages/AsyncIO
+
+3. .nupkg 압축 해제
+   - .nupkg 파일의 확장자를 .zip으로 변경
+   - 압축 해제 후 lib/netstandard2.0/ 디렉토리 탐색
+
+4. DLL 복사
+   - NetMQ.dll        → Assets/Plugins/NetMQ.dll
+   - AsyncIO.dll      → Assets/Plugins/AsyncIO.dll
+
+5. Unity Editor 설정
+   - 각 DLL 파일 선택 → Inspector 패널 확인
+   - "Include Platforms" 에서 Editor 와 Standalone 모두 체크
+   - Apply 클릭
+
+------------------------------------------------------------------------------
+  방법 2: NuGetForUnity 사용 (자동화)
+------------------------------------------------------------------------------
+
+1. NuGetForUnity 설치
+   - Window > Package Manager > + > Add package from git URL
+   - 입력: https://github.com/GlitchEnzo/NuGetForUnity.git?path=/src/NuGetForUnity
+
+2. NuGet 패키지 설치
+   - 메뉴: NuGet > Manage NuGet Packages
+   - 검색창에 "NetMQ" 입력
+   - Install 클릭
+
+------------------------------------------------------------------------------
+  필수 초기화 코드 (ZmqServer.cs에 이미 포함됨)
+------------------------------------------------------------------------------
+
+  // Unity에서 NetMQ를 사용하기 위해 반드시 필요한 설정
+  AsyncIO.ForceDotNet.Force();
+
+  // 종료 시 반드시 정리
+  NetMQConfig.Cleanup();
+
+==============================================================================
