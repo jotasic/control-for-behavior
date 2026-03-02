@@ -183,9 +183,13 @@ def build_patrol_tree(
     )
 
     # 루트 Parallel: 센서 수집 + 우선순위 로직 동시 실행
+    # SuccessOnSelected(priorities): priorities의 결과만 Parallel의 성공 조건으로 사용.
+    # sensor_layer는 선택 대상에서 제외되어 매 틱 항상 실행된다.
+    # SuccessOnAll을 쓰면 sensor_layer가 첫 틱에 SUCCESS 후 재실행되지 않아
+    # BB 값이 갱신되지 않는 문제가 발생한다.
     root = py_trees.composites.Parallel(
         name="순찰",
-        policy=py_trees.common.ParallelPolicy.SuccessOnAll(synchronise=False),
+        policy=py_trees.common.ParallelPolicy.SuccessOnSelected(children=[priorities]),
     )
     root.add_children([sensor_layer, priorities])
 
