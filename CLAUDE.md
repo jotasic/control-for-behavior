@@ -115,11 +115,14 @@ class PatrolTask:                  class UnityPatrolTask:
 
 ## Commands
 
+Python 명령은 `python/` 디렉토리에서 실행한다.
+
 ```bash
+cd python
 uv run python main.py       # 실행
 uv run pytest               # 테스트
 uv run mypy .               # 타입 체크
 uv run black .              # 포매팅
 uv run isort .              # import 정렬
-uv run pylint core/         # 린트
+uv run pylint src/ core/    # 린트
 ```
