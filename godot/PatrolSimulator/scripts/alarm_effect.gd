@@ -55,7 +55,7 @@ func _process_command() -> void:
 	if not parsed or parsed.get("type", "") != "cmd_alarm":
 		return
 
-	var action := parsed.get("action", "")
+	var action: String = parsed.get("action", "")
 	if action == "start":
 		_is_active = true
 		_blink_timer = 0.0

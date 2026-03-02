@@ -12,9 +12,8 @@ import threading
 
 import zmq
 
-from core.network.protocol import cmd_alarm, cmd_move
 from core.network.tcp_client import TcpClient
-from core.network.zmq_topics import CMD_SUB_ADDR, STATE_PUB_ADDR
+from core.network.zmq_topics import CMD_PULL_ADDR, STATE_PUB_ADDR
 
 
 class GodotBridge:
@@ -41,10 +40,9 @@ class GodotBridge:
         self._state_pub = self._context.socket(zmq.PUB)
         self._state_pub.bind(STATE_PUB_ADDR)
 
-        # 명령 수집용 SUB 소켓 (BT Task들이 publish)
-        self._cmd_sub = self._context.socket(zmq.SUB)
-        self._cmd_sub.bind(CMD_SUB_ADDR)
-        self._cmd_sub.setsockopt(zmq.SUBSCRIBE, b"")
+        # 명령 수집용 PULL 소켓 (BT Task들이 PUSH로 연결)
+        self._cmd_pull = self._context.socket(zmq.PULL)
+        self._cmd_pull.bind(CMD_PULL_ADDR)
 
         self.tcp = TcpClient(
             host=host,
@@ -66,7 +64,7 @@ class GodotBridge:
         self._running = False
         self.tcp.stop()
         self._state_pub.close()
-        self._cmd_sub.close()
+        self._cmd_pull.close()
         self._context.term()
 
     def _on_state(self, state: dict) -> None:
@@ -79,12 +77,12 @@ class GodotBridge:
         self._state_pub.send_string(json.dumps(state))
 
     def _cmd_forward_loop(self) -> None:
-        """내부 ZMQ SUB에서 명령을 수신하여 Godot TCP로 전달하는 루프."""
-        self._cmd_sub.setsockopt(zmq.RCVTIMEO, 100)
+        """내부 ZMQ PULL에서 명령을 수신하여 Godot TCP로 전달하는 루프."""
+        self._cmd_pull.setsockopt(zmq.RCVTIMEO, 100)
         while self._running:
             try:
                 import json
-                raw = self._cmd_sub.recv_string()
+                raw = self._cmd_pull.recv_string()
                 msg = json.loads(raw)
                 self.tcp.send(msg)
             except zmq.Again:

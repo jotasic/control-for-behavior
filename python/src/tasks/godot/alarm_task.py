@@ -5,7 +5,7 @@ import time
 
 import zmq
 
-from core.network.zmq_topics import CMD_PUB_ADDR
+from core.network.zmq_topics import CMD_PUSH_ADDR
 from src.tasks.base.alarm_task import AlarmTaskBase
 
 
@@ -30,8 +30,8 @@ class GodotAlarmTask(AlarmTaskBase):
         self._end_time: float = 0.0
 
         ctx = zmq.Context.instance()
-        self._pub = ctx.socket(zmq.PUB)
-        self._pub.connect(CMD_PUB_ADDR)
+        self._pub = ctx.socket(zmq.PUSH)
+        self._pub.connect(CMD_PUSH_ADDR)
 
     def _send(self, message: dict) -> None:
         """내부 ZMQ PUB으로 명령을 송신한다.

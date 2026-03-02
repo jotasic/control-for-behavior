@@ -1,9 +1,9 @@
-[gd_scene load_steps=8 format=3 uid="uid://main"]
+[gd_scene format=3 uid="uid://main"]
 
-[ext_resource type="Script" path="res://scripts/tcp_server.gd" id="1"]
-[ext_resource type="Script" path="res://scripts/patrol_agent.gd" id="2"]
-[ext_resource type="Script" path="res://scripts/enemy_sensor.gd" id="3"]
-[ext_resource type="Script" path="res://scripts/alarm_effect.gd" id="4"]
+[ext_resource type="Script" uid="uid://bpaave6ovmhf8" path="res://scripts/tcp_server.gd" id="1"]
+[ext_resource type="Script" uid="uid://brtn57ca2s4vb" path="res://scripts/patrol_agent.gd" id="2"]
+[ext_resource type="Script" uid="uid://bf25vmin168bi" path="res://scripts/enemy_sensor.gd" id="3"]
+[ext_resource type="Script" uid="uid://c2eg2mp7agfgn" path="res://scripts/alarm_effect.gd" id="4"]
 
 [sub_resource type="CircleShape2D" id="AgentShape"]
 radius = 16.0
@@ -11,45 +11,41 @@ radius = 16.0
 [sub_resource type="CircleShape2D" id="EnemyShape"]
 radius = 16.0
 
-[sub_resource type="PhysicsMaterial" id="PhysicsMat"]
+[node name="Main" type="Node2D" unique_id=1187624912]
 
-[node name="Main" type="Node2D"]
-
-[node name="TcpServer" type="Node" parent="."]
+[node name="TcpServer" type="Node" parent="." unique_id=1293690245]
 script = ExtResource("1")
 
-[node name="Agent" type="CharacterBody2D" parent="."]
-position = Vector2(0, 0)
+[node name="Agent" type="CharacterBody2D" parent="." unique_id=585075558]
 script = ExtResource("2")
 
-[node name="Sprite" type="ColorRect" parent="Agent"]
+[node name="Sprite" type="ColorRect" parent="Agent" unique_id=74559145]
 offset_left = -16.0
 offset_top = -16.0
 offset_right = 16.0
 offset_bottom = 16.0
-color = Color(0.2, 0.6, 1.0, 1.0)
+color = Color(0.2, 0.6, 1, 1)
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Agent"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Agent" unique_id=956830574]
 shape = SubResource("AgentShape")
 
-[node name="EnemySensor" type="Area2D" parent="Agent"]
-script = ExtResource("3")
-detection_radius = 150.0
+[node name="EnemySensor" type="Area2D" parent="Agent" unique_id=1594719486]
 collision_layer = 0
 collision_mask = 2
+script = ExtResource("3")
 
-[node name="AlarmEffect" type="CanvasLayer" parent="."]
+[node name="AlarmEffect" type="CanvasLayer" parent="." unique_id=1297666151]
 script = ExtResource("4")
 
-[node name="Enemy" type="CharacterBody2D" parent="."]
+[node name="Enemy" type="CharacterBody2D" parent="." unique_id=754260668]
 position = Vector2(400, 200)
 
-[node name="Sprite" type="ColorRect" parent="Enemy"]
+[node name="Sprite" type="ColorRect" parent="Enemy" unique_id=1029155348]
 offset_left = -16.0
 offset_top = -16.0
 offset_right = 16.0
 offset_bottom = 16.0
-color = Color(1.0, 0.2, 0.2, 1.0)
+color = Color(1, 0.2, 0.2, 1)
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Enemy"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Enemy" unique_id=1237258473]
 shape = SubResource("EnemyShape")

@@ -5,7 +5,7 @@ import threading
 
 import zmq
 
-from core.network.zmq_topics import CMD_PUB_ADDR, STATE_SUB_ADDR
+from core.network.zmq_topics import CMD_PUSH_ADDR, STATE_SUB_ADDR
 from src.tasks.base.patrol_task import PatrolTaskBase, Waypoint
 
 
@@ -49,9 +49,9 @@ class GodotPatrolTask(PatrolTaskBase):
         self._sub.connect(STATE_SUB_ADDR)
         self._sub.setsockopt(zmq.SUBSCRIBE, b"")
 
-        # 명령 송신용 PUB (GodotBridge SUB에 연결)
-        self._pub = ctx.socket(zmq.PUB)
-        self._pub.connect(CMD_PUB_ADDR)
+        # 명령 송신용 PUSH (GodotBridge PULL에 연결)
+        self._pub = ctx.socket(zmq.PUSH)
+        self._pub.connect(CMD_PUSH_ADDR)
 
         self._state: dict = {}
         self._lock = threading.Lock()
