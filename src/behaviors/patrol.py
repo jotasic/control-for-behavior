@@ -53,7 +53,7 @@ class IsEnemyDetected(py_trees.behaviour.Behaviour):
 
     BB_KEY = "enemy_detected"
 
-    def __init__(self, name: str = "적 감지 확인") -> None:
+    def __init__(self, name: str = "침입자 감지 확인") -> None:
         """노드를 초기화하고 Blackboard read 권한을 등록한다.
 
         Args:
@@ -157,21 +157,30 @@ def build_patrol_tree(
         순찰 트리의 루트 노드.
     """
     # 센서 수집 레이어 (pub 역할)
+    # Selector 안에 두지 않는 이유:
+    # MoveToWaypoint가 RUNNING 중이면 Selector는 그 틱에서 멈추기 때문에
+    # Selector 하위의 EnemyStateToBlackboard는 실행되지 않아 BB 값이 갱신되지 않는다.
+    # Parallel 최상단에 두면 트리의 어느 브랜치가 실행 중이든 매 틱 항상 실행되어
+    # "센서는 항상 살아있다"는 것을 구조로 보장한다. (ROS2 subscriber와 동일한 원리)
     sensor_layer = EnemyStateToBlackboard(patrol_task)
 
     # 적 대응 시퀀스 (높은 우선순위)
-    enemy_response = py_trees.composites.Sequence(name="적 대응", memory=False)
-    enemy_response.add_children([
-        IsEnemyDetected(),
-        TriggerAlarm(alarm_task),
-    ])
+    enemy_response = py_trees.composites.Sequence(name="침입자 대응", memory=False)
+    enemy_response.add_children(
+        [
+            IsEnemyDetected(),
+            TriggerAlarm(alarm_task),
+        ]
+    )
 
     # 우선순위 Selector
     priorities = py_trees.composites.Selector(name="우선순위", memory=False)
-    priorities.add_children([
-        enemy_response,
-        MoveToWaypoint(patrol_task),
-    ])
+    priorities.add_children(
+        [
+            enemy_response,
+            MoveToWaypoint(patrol_task),
+        ]
+    )
 
     # 루트 Parallel: 센서 수집 + 우선순위 로직 동시 실행
     root = py_trees.composites.Parallel(
