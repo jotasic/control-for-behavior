@@ -2,13 +2,14 @@
 
 from core.bt.visualizer import create_snapshot_tree, print_tree, tick_and_print
 from src.behaviors.patrol import build_patrol_tree
-from src.tasks.alarm_task import AlarmTask
-from src.tasks.patrol_task import PatrolTask, Waypoint
+from src.tasks.base.patrol_task import Waypoint
+from src.tasks.sim.alarm_task import SimAlarmTask
+from src.tasks.sim.patrol_task import SimPatrolTask
 
 
 def main() -> None:
     """순찰 태스크와 알람 태스크를 생성하고 트리에 주입한 뒤 실행한다."""
-    patrol_task = PatrolTask(
+    patrol_task = SimPatrolTask(
         waypoints=[
             Waypoint(0.0, 0.0),
             Waypoint(10.0, 0.0),
@@ -16,7 +17,7 @@ def main() -> None:
             Waypoint(0.0, 10.0),
         ]
     )
-    alarm_task = AlarmTask(ring_duration=3)
+    alarm_task = SimAlarmTask(ring_duration_sec=3.0)
 
     root = build_patrol_tree(patrol_task, alarm_task)
 

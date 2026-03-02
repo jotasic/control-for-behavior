@@ -9,8 +9,8 @@ ROS2 pub/sub 구조를 모방한 Blackboard 패턴을 사용한다.
 
 import py_trees
 
-from src.tasks.alarm_task import AlarmTask
-from src.tasks.patrol_task import PatrolTask
+from src.tasks.base.alarm_task import AlarmTaskBase
+from src.tasks.base.patrol_task import PatrolTaskBase
 
 
 class EnemyStateToBlackboard(py_trees.behaviour.Behaviour):
@@ -22,7 +22,7 @@ class EnemyStateToBlackboard(py_trees.behaviour.Behaviour):
 
     BB_KEY = "enemy_detected"
 
-    def __init__(self, task: PatrolTask, name: str = "적 상태 → BB") -> None:
+    def __init__(self, task: PatrolTaskBase, name: str = "적 상태 → BB") -> None:
         """노드를 초기화하고 Blackboard write 권한을 등록한다.
 
         Args:
@@ -83,7 +83,7 @@ class TriggerAlarm(py_trees.behaviour.Behaviour):
     알람의 진행과 시간 관리는 AlarmTask가 전담한다.
     """
 
-    def __init__(self, task: AlarmTask, name: str = "알람 울리기") -> None:
+    def __init__(self, task: AlarmTaskBase, name: str = "알람 울리기") -> None:
         """노드를 초기화한다.
 
         Args:
@@ -114,7 +114,7 @@ class TriggerAlarm(py_trees.behaviour.Behaviour):
 class MoveToWaypoint(py_trees.behaviour.Behaviour):
     """액션 노드: PatrolTask에 이동을 위임하고 도착 여부로 상태를 반환한다."""
 
-    def __init__(self, task: PatrolTask, name: str = "웨이포인트 이동") -> None:
+    def __init__(self, task: PatrolTaskBase, name: str = "웨이포인트 이동") -> None:
         """노드를 초기화한다.
 
         Args:
@@ -137,8 +137,8 @@ class MoveToWaypoint(py_trees.behaviour.Behaviour):
 
 
 def build_patrol_tree(
-    patrol_task: PatrolTask,
-    alarm_task: AlarmTask,
+    patrol_task: PatrolTaskBase,
+    alarm_task: AlarmTaskBase,
 ) -> py_trees.behaviour.Behaviour:
     """태스크를 주입받아 순찰 행동 트리를 조합하여 반환한다.
 

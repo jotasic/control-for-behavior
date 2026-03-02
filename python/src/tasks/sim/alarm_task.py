@@ -1,13 +1,14 @@
-"""알람 태스크: 적 감지 시 알람을 울리는 로직을 관리한다."""
+"""알람 태스크 시뮬레이션 구현체: 시간 기반으로 알람 상태를 관리한다."""
 
 import time
 
+from src.tasks.base.alarm_task import AlarmTaskBase
 
-class AlarmTask:
-    """알람 상태와 로직을 담당하는 태스크.
 
-    BT의 TriggerAlarm 노드가 이 클래스에 위임하여 알람을 제어한다.
-    알람 지속 시간은 틱이 아닌 실제 시간(초) 기준으로 관리한다.
+class SimAlarmTask(AlarmTaskBase):
+    """알람 태스크의 시뮬레이션 구현체.
+
+    Unity 없이 time.time() 기반으로 알람 지속 시간을 관리한다.
 
     Attributes:
         ring_duration_sec: 알람이 울리는 시간 (초).

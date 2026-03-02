@@ -1,25 +1,12 @@
-"""순찰 태스크: 순찰 시나리오의 실제 상태와 로직을 관리한다."""
+"""순찰 태스크 시뮬레이션 구현체: 내부 좌표 계산으로 이동을 시뮬레이션한다."""
 
-from dataclasses import dataclass
-
-
-@dataclass
-class Waypoint:
-    """웨이포인트 좌표.
-
-    Attributes:
-        x: X축 위치.
-        y: Y축 위치.
-    """
-
-    x: float
-    y: float
+from src.tasks.base.patrol_task import PatrolTaskBase, Waypoint
 
 
-class PatrolTask:
-    """순찰 시나리오의 상태와 로직을 담당하는 태스크.
+class SimPatrolTask(PatrolTaskBase):
+    """순찰 태스크의 시뮬레이션 구현체.
 
-    BT 노드는 이 클래스의 메서드를 호출하여 실제 동작을 위임한다.
+    Unity 없이 내부적으로 위치를 계산하여 동작을 시뮬레이션한다.
 
     Attributes:
         waypoints: 순찰할 웨이포인트 목록.
@@ -49,17 +36,15 @@ class PatrolTask:
         self._move_speed = 1.0
 
     def is_enemy_detected(self) -> bool:
-        """적이 감지 범위 안에 있는지 확인한다.
+        """적 감지 여부를 반환한다.
 
         Returns:
-            적이 감지되면 True, 아니면 False.
+            enemy_detected 플래그 값.
         """
         return self.enemy_detected
 
     def move_to_waypoint(self) -> bool:
-        """현재 목표 웨이포인트를 향해 한 틱 이동한다.
-
-        웨이포인트에 도착하면 다음 웨이포인트로 인덱스를 전진시킨다.
+        """현재 목표 웨이포인트를 향해 한 스텝 이동한다.
 
         Returns:
             목표 웨이포인트에 도착하면 True, 이동 중이면 False.
