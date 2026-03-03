@@ -79,7 +79,7 @@ class MazeSensorPublisher(py_trees.behaviour.Behaviour):
         self._bb.walls = {"north": False, "south": False, "east": False, "west": False}
         self._bb.goal_reached = False
         self._bb.goal = {"col": 0, "row": 0}
-        self._bb.maze_size = {"cols": 1, "rows": 1}
+        self._bb.maze_size = None
 
     def update(self) -> py_trees.common.Status:
         """센서 값을 읽어 Blackboard에 기록한다.

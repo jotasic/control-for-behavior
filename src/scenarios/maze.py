@@ -23,7 +23,7 @@ def run() -> None:
     """
     import py_trees
 
-    py_trees.logging.level = py_trees.logging.Level.DEBUG
+    # py_trees.logging.level = py_trees.logging.Level.DEBUG
 
     root_dir = Path(__file__).parent.parent.parent
     sim_proc = subprocess.Popen(

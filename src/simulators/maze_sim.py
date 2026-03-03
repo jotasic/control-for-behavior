@@ -16,9 +16,9 @@ import zmq
 from src.core.network.zmq_bridge import CMD_PORT, STATE_PORT
 from src.core.pathfinding.maze import generate_maze
 
-MAZE_COLS: int = 15
-MAZE_ROWS: int = 11
-CELL_SIZE: int = 44
+MAZE_COLS: int = 33
+MAZE_ROWS: int = 33
+CELL_SIZE: int = 22
 PADDING: int = 20
 SCREEN_W: int = MAZE_COLS * CELL_SIZE + PADDING * 2
 SCREEN_H: int = MAZE_ROWS * CELL_SIZE + PADDING * 2
@@ -110,11 +110,7 @@ class MazeSim:
             if direction in _DIR_DELTA:
                 dc, dr = _DIR_DELTA[direction]
                 nc, nr = self._agent_col + dc, self._agent_row + dr
-                if (
-                    0 <= nc < MAZE_COLS
-                    and 0 <= nr < MAZE_ROWS
-                    and self._maze[nr][nc] == 0
-                ):
+                if 0 <= nc < MAZE_COLS and 0 <= nr < MAZE_ROWS and self._maze[nr][nc] == 0:
                     self._agent_col = nc
                     self._agent_row = nr
 

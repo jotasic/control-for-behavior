@@ -208,11 +208,15 @@ class MazeNavigate(py_trees.behaviour.Behaviour):
         except KeyError:
             return py_trees.common.Status.SUCCESS
 
+        # 시뮬레이터 상태 아직 미도착
+        if maze_size is None:
+            return py_trees.common.Status.SUCCESS
+
         col, row = pos.col, pos.row
         g_col, g_row = goal["col"], goal["row"]
 
-        if self._grid is None:
-            cols, rows = maze_size["cols"], maze_size["rows"]
+        cols, rows = maze_size["cols"], maze_size["rows"]
+        if self._grid is None or len(self._grid) != rows or len(self._grid[0]) != cols:
             self._grid = [[0] * cols for _ in range(rows)]
 
         # 현재 위치 센서 데이터로 인접 벽 갱신
@@ -231,7 +235,7 @@ class MazeNavigate(py_trees.behaviour.Behaviour):
         direction = next((d for d, (c, r) in _DIRS.items() if c == dc and r == dr), None)
         if direction:
             self._bb.next_step = direction
-            self.logger.debug(f"현재: ({col}, {row}) → 다음: ({nc}, {nr}) [{direction}]")
+            self.logger.info(f"현재: ({col}, {row}) → 다음: ({nc}, {nr}) [{direction}]")
 
         return py_trees.common.Status.SUCCESS
 
